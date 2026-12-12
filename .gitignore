@@ -1,0 +1,26 @@
+# Environnement virtuel
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# Secrets Streamlit
+.streamlit/secrets.toml
+
+# Document Word des consignes (et fichiers temporaires Office)
+*.docx
+~$*
+
+# Systeme / editeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
