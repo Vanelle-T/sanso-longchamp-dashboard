@@ -18,6 +18,11 @@ TICKERS: dict[str, str] = {
     "S92.DE": "SMA Solar Technology",
 }
 
+# Suffixes Yahoo Finance des places cotant en euros (pour l'unité de l'axe des cours).
+EURO_SUFFIXES: tuple[str, ...] = (
+    ".DE", ".F", ".PA", ".AS", ".BR", ".MI", ".MC", ".LS", ".HE", ".VI", ".IR",
+)
+
 BENCHMARK_TICKER: str = "^GDAXI"
 BENCHMARK_NAME: str = "DAX"
 

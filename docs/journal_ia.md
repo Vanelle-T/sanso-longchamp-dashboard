@@ -86,6 +86,25 @@
   - Entre les deux chocs de 2023, le fond est « calme » alors que les vol 60 j et 120 j restent hautes : le régime ne dépend que de la vol 20 j, qui était alors basse.
   - Sur 1 an, les estimateurs Parkinson et Garman-Klass sont souvent 10 à 20 points sous la vol close-to-close : ils ignorent les écarts de cours entre la clôture et l'ouverture du lendemain.
 
+## Étape 5 — Application Streamlit (2026-12-13)
+
+- **Demandé à l'IA** : implémenter `app.py` selon la section 7 (barre latérale, titre, 4 KPI, 5 onglets), ajouter `.streamlit/config.toml`, écrire une phrase d'aide sous chaque graphique et les contenus imposés pour l'onglet Méthodologie, laisser un emplacement pour la « Lecture rapide », tester l'application avec un faux ticker et avec SMA Solar.
+- **Produit** :
+  - `app.py` : présentation uniquement. Chargement mis en cache 12 h (`st.cache_data`), calculs faits une fois sur tout l'historique, puis coupés à la période affichée. Erreur lisible si le ticker est invalide ou l'historique trop court ; avertissement si les données viennent du cache CSV ; onglet marché désactivé proprement si le DAX est indisponible.
+  - KPI : vol 20 j avec variation sur 1 mois, percentile avec z-score, régime sur fond de sa couleur, ratio vs DAX.
+  - Onglet Méthodologie : définitions, source et prix ajustés, jours fériés figés, cache mis à jour à la main, effet plateau et EWMA, limites de Parkinson / Garman-Klass, décomposition marché / titre, contradiction apparente z-score / percentile, limites.
+  - `.streamlit/config.toml` : thème clair, bleu principal.
+  - Petites retouches : unité de l'axe des cours déduite du suffixe du ticker (€ pour les places de la zone euro, rien sinon) ; titre sans doublon pour un ticker saisi librement.
+- **Vérifié** :
+  - Tests automatiques de l'interface (`streamlit.testing`, sans navigateur) : ENR.DE en Max puis 1 an, avec drawdown, faux ticker `XXXX`, SMA Solar, fenêtre 120 j. Aucune exception. `XXXX` affiche « Aucune donnée trouvée pour « XXXX ». Vérifiez le ticker… » sans planter.
+  - **Le sélecteur de période ne change pas les KPI** (58,3 %, 84 %, z-score 0,45, ratio 3,45 identiques en Max et en 1 an) : preuve que les calculs restent faits sur tout l'historique.
+  - Les valeurs des KPI d'ENR.DE sont les mêmes que celles vérifiées à la main dans le notebook (étape 3).
+  - Application lancée pour de vrai, puis capture d'écran de chaque onglet (Chrome piloté par script) et relecture visuelle. 7 graphiques affichés, aucune erreur.
+  - SMA Solar : vol 20 j 56,0 %, percentile 58 % (régime Normal), ratio vs DAX 3,71.
+  - `pytest` : 40 tests passent.
+- **Corrigé après relecture visuelle** : le tableau des événements affichait des points décimaux (« -37.3 % ») ; il utilise maintenant la virgule française (« -37,3 % »).
+- **Non testé directement** : l'avertissement « données en cache » dans l'interface. La bascule sur le cache elle-même est couverte par les tests de `data_loader`.
+
 ## Limites de l'IA constatées
 
 - **Affirmation fausse sur l'état du projet** : l'IA a annoncé que l'environnement `.venv` n'existait pas, alors qu'il existait. Sa recherche de fichiers excluait volontairement ce dossier, et elle en a tiré une conclusion sans vérifier. Corrigé par l'utilisatrice → toujours confirmer un constat par une commande ciblée (`pip list`).

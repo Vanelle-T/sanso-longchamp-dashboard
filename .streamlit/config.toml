@@ -1,0 +1,14 @@
+# Thème sobre : fond clair, une couleur principale (bleu), texte quasi noir.
+[theme]
+base = "light"
+primaryColor = "#1757ac"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6f9"
+textColor = "#191919"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

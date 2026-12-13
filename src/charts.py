@@ -269,7 +269,8 @@ def evolution_chart(
     _apply_layout(fig, title, height=720 if show_drawdown else 620)
     _date_axes(fig)
     fig.update_layout(hovermode="x unified")
-    fig.update_yaxes(title_text=f"Cours ajusté ({price_unit.strip()})", row=1, col=1)
+    unit_label = f" ({price_unit.strip()})" if price_unit.strip() else ""
+    fig.update_yaxes(title_text=f"Cours ajusté{unit_label}", row=1, col=1)
     fig.update_yaxes(title_text=VOL_AXIS_TITLE, ticksuffix=" %", row=2, col=1)
     return fig
 
