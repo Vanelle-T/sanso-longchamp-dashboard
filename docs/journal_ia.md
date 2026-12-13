@@ -43,6 +43,36 @@
   - Comparaison marché : la jointure interne est faite sur les clôtures, avant le calcul des rendements, pour que les deux rendements d'un même jour couvrent la même période.
   - Le drawdown reste une fraction (formule `C_t / max − 1`) ; il sera converti en % à l'affichage.
 
+## Étape 3 — Vérification manuelle dans un notebook (2026-12-13)
+
+- **Demandé à l'IA** : créer `notebooks/verification_calculs.ipynb` qui recalcule à la main, avec des boucles simples et sans `pandas.rolling`, la vol 20 j, le percentile et le bêta 120 j d'ENR.DE au 11/12/2026, puis les compare à `src/indicators.py`. Ajouter un graphique de la vol 20 j et une décomposition de la vol 60 j entre part marché et part propre. Exécuter le notebook.
+- **Décisions prises avec l'utilisatrice** :
+  - Dépendances : `ipykernel`, `nbclient`, `nbformat` (pour exécuter le notebook) et `matplotlib` (GitHub n'affiche pas les graphiques Plotly dans un notebook, mais affiche une image matplotlib). Elles sont listées dans un nouveau fichier `requirements-dev.txt`, pour garder `requirements.txt` léger sur Streamlit Cloud.
+  - Décomposition : la formule ne figurant pas dans la section 6, l'IA a proposé le modèle de marché standard (variance titre = (bêta × vol DAX)² + variance propre), avec un bêta calculé sur la même fenêtre de 60 jours pour que l'égalité soit exacte. Proposition validée avant d'écrire le code.
+- **Produit** : notebook de 20 cellules, exécuté, sorties enregistrées (visibles sur GitHub). Les données sont coupées au 11/12/2026 pour que les résultats restent les mêmes après une mise à jour du cache.
+- **Vérifié** :
+
+  | Indicateur | À la main | `src/indicators.py` | Écart |
+  |---|---|---|---|
+  | Vol 20 j | 58,3181013475 % | 58,3181013475 % | 1,6e-13 |
+  | Percentile | 84,0589 % (1 313 jours sur 1 562) | 84,0589 % | 0 |
+  | Bêta 120 j | 1,8322771134 | 1,8322771134 | 2,4e-15 |
+
+  - Décomposition 60 j : vol titre 58,69 %, vol DAX 17,01 %, bêta 60 j 1,834 → vol liée au marché 31,20 %, vol propre 49,70 %. La vol propre est contrôlée par une seconde méthode (volatilité directe des résidus jour par jour) : résultat identique. **Le marché explique 28 % de la variance, le titre lui-même 72 %.**
+  - Graphique : les deux pics de 2023 sont visibles (172 % le 18/07/2023, 184 % le 21/11/2023).
+  - Les 39 tests passent toujours.
+- **Corrections et contrôles en cours d'étape** :
+  - Le bêta 60 j (1,834) et le bêta 120 j (1,832) affichaient tous deux 1,83. Avant d'accepter le résultat, l'IA a vérifié que ce n'était pas un bug (une même série utilisée deux fois) en recalculant le bêta sur 90 j (1,91) et 250 j (1,86). C'est une coïncidence : l'affichage passe à 3 décimales et le notebook l'explique.
+  - Graphiques relus visuellement : une étiquette chevauchait la courbe et une légende masquait le titre de l'axe. Les deux sont corrigés.
+  - Les textes d'interprétation ont été écrits avant l'exécution, puis relus et ajustés selon les vrais résultats (ex. ratio « environ 3,4 » remplacé par la valeur exacte 3,45).
+  - Ajout d'une explication sur la forme en « plateau » des pics : un krach unique reste 20 séances dans la fenêtre glissante, puis en sort d'un coup. C'est un effet de la méthode, que l'EWMA atténue.
+- **Limite de la vérification** : le calcul « à la main » est écrit par la même IA que le code vérifié. Il est indépendant dans sa méthode (boucles explicites, aucune fonction du projet), mais une erreur de compréhension de la formule pourrait se retrouver des deux côtés. La garantie vient du fait que chaque étape de calcul suit littéralement la section 6 et peut être relue ligne à ligne.
+
 ## Limites de l'IA constatées
 
-_(à compléter au fil des étapes)_
+- **Affirmation fausse sur l'état du projet** : l'IA a annoncé que l'environnement `.venv` n'existait pas, alors qu'il existait. Sa recherche de fichiers excluait volontairement ce dossier, et elle en a tiré une conclusion sans vérifier. Corrigé par l'utilisatrice → toujours confirmer un constat par une commande ciblée (`pip list`).
+- **Règle de nettoyage trop large au premier jet** : pour supprimer les jours figés de SMA Solar, la première idée aurait aussi effacé 1 490 vraies séances du DAX. L'erreur a été évitée parce que la règle a été testée sur les trois titres avant d'être appliquée.
+- **Formules absentes du cahier des charges** : quand une formule manque (initialisation EWMA, bornes exactes des régimes, décomposition du risque), l'IA doit faire un choix. Ces choix ont été signalés et, pour la décomposition, validés avant le codage ; ils restent des interprétations.
+- **Textes écrits avant les résultats** : l'IA a rédigé des interprétations avant d'exécuter le notebook. Elles ont dû être relues et ajustées selon les vrais chiffres. Un commentaire produit par l'IA ne vaut qu'une fois confronté aux sorties réelles.
+- **Auto-vérification** : quand l'IA écrit à la fois le code et sa vérification, une même erreur de compréhension peut se retrouver des deux côtés. Les vérifications les plus solides restent celles qui confrontent les résultats à des faits extérieurs (dates des krachs de 2023, résultats connus de cas synthétiques).
+- **Commandes mal construites** : une commande shell trop compliquée n'a rien modifié sans afficher d'erreur. Sans contrôle après coup, l'IA aurait pu croire la modification appliquée.

@@ -1,0 +1,7 @@
+# Dépendances de développement (vérification dans le notebook), en plus de requirements.txt.
+# Installation : .venv\Scripts\python -m pip install -r requirements-dev.txt
+-r requirements.txt
+ipykernel>=6.29
+nbclient>=0.10
+nbformat>=5.10
+matplotlib>=3.8
