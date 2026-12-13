@@ -111,7 +111,7 @@
 - **Produit** :
   - `src/summary.py` : une fonction par phrase, sans calcul financier ni Streamlit. Seuils de formulation dans `config.py` (« stable » sous 2 points de variation ; agitation « surtout propre au titre » sous 40 % de variance expliquée par le DAX, « surtout liée au marché » au-delà de 60 %, « partagée » entre les deux).
   - `indicators.market_variance_share` : part de la variance du titre expliquée par le DAX sur 60 jours. C'est la décomposition validée à l'étape 3 (bêta sur la même fenêtre), qui se simplifie en corrélation². Un test la recoupe avec la formule détaillée (bêta × vol DAX)² / variance du titre.
-  - `tests/test_summary.py` (nouveau fichier, hors de la liste de la section 5) : 18 tests, dont l'absence de tout mot de recommandation ou de prévision pour toutes les combinaisons de régime, de tendance et de part de marché.
+  - `tests/test_summary.py` (nouveau fichier, hors de la liste de la section 5) : 16 tests, dont l'absence de tout mot de recommandation ou de prévision pour toutes les combinaisons de régime, de tendance et de part de marché.
 - **Textes obtenus** :
   - ENR.DE : « La volatilité à 20 jours de Siemens Energy est de 58,3 %, supérieure ou égale à celle de 84 % des séances depuis octobre 2020. Elle se situe en régime élevé, entre le 75e et le 90e percentile de son historique. Elle a baissé de 19,7 points en un mois. Sur 60 jours, sa volatilité est 3,45 fois celle du DAX, et les mouvements du DAX n'expliquent qu'environ 28 % de ses variations : l'agitation est surtout propre au titre. »
   - S92.DE : 56,0 %, 58 % des séances depuis septembre 2008, régime normal, baisse de 14,8 points, 3,71 fois le DAX, 18 % expliqués par le DAX.
@@ -146,9 +146,17 @@
 - **Recommandation** : Python **3.12** sur Streamlit Cloud (version testée ; requise par numpy 2.5).
 - **Limite** : Python 3.11 n'a pas pu être testé (non installé). Il devrait fonctionner avec une version de numpy antérieure, mais rien ne le garantit.
 
+## Étape 8 — README (2026-12-13)
+
+- **Demandé à l'IA** : rédiger le README selon la section 11, à la première personne, avec 4 captures de l'application ; plan soumis et validé avant la rédaction.
+- **Correction trouvée en préparant le README** : en recomptant les tests (`pytest --collect-only`), l'IA a constaté que `tests/test_summary.py` contient 16 tests et non 18 comme écrit à l'étape 6 (total de 58 juste : 11 + 31 + 16). Entrée de l'étape 6 corrigée.
+- **Produit** : `README.md` en 8 sections (structure de la section 11), rédigé à la première personne ; 4 captures dans `docs/captures/` (en-tête, Évolution, Situation actuelle, Comparaison marché), prises sur l'application lancée en local avec les données au 11/12/2026. Les captures ont été recadrées après relecture : barre latérale coupée sur l'en-tête, onglets trop longs (limités aux deux premiers graphiques), titre du graphique suivant visible en bas.
+- **Vérifié** : chaque chiffre du README a été recontrôlé sur les données (vol, percentiles, médianes 41,5 % et 52,0 %, ratio, part du DAX, positions dans le cône) ; liens vers les 4 images valides ; exemples de la section « Utilisation de l'IA » tous repris du journal. Deux formulations inexactes corrigées avant remise : « habituée à plus d'agitation » remplacée par les médianes chiffrées, « identiques au centième de milliardième » (l'écart réel est de 10⁻¹³) remplacée par « à l'arrondi informatique près ».
+
 ## Limites de l'IA constatées
 
 - **Affirmation fausse sur l'état du projet** : l'IA a annoncé que l'environnement `.venv` n'existait pas, alors qu'il existait. Sa recherche de fichiers excluait volontairement ce dossier, et elle en a tiré une conclusion sans vérifier. Corrigé par l'utilisatrice → toujours confirmer un constat par une commande ciblée (`pip list`).
+- **Information périmée présentée comme actuelle** : à l'étape 7, l'IA a écrit que la branche courante était `master`, en se fiant à un instantané de l'état git pris au début de la session, sans relancer `git branch`. La branche était en réalité `main` : `git reflog` montre qu'elle a été renommée de `master` en `main` juste après le premier commit, et toutes les étapes ont été commitées sur `main`. Corrigé par l'utilisatrice → même erreur de fond que pour le `.venv` : tout fait sur l'état du projet doit être vérifié par une commande au moment où on l'affirme.
 - **Règle de nettoyage trop large au premier jet** : pour supprimer les jours figés de SMA Solar, la première idée aurait aussi effacé 1 490 vraies séances du DAX. L'erreur a été évitée parce que la règle a été testée sur les trois titres avant d'être appliquée.
 - **Formules absentes du cahier des charges** : quand une formule manque (initialisation EWMA, bornes exactes des régimes, décomposition du risque), l'IA doit faire un choix. Ces choix ont été signalés et, pour la décomposition, validés avant le codage ; ils restent des interprétations.
 - **Textes écrits avant les résultats** : l'IA a rédigé des interprétations avant d'exécuter le notebook. Elles ont dû être relues et ajustées selon les vrais chiffres. Un commentaire produit par l'IA ne vaut qu'une fois confronté aux sorties réelles.
