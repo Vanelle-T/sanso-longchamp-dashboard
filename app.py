@@ -93,6 +93,7 @@ def sidebar_ticker() -> str:
     choice = st.sidebar.selectbox(
         "Titre",
         options,
+        index=options.index(config.DEFAULT_TICKER),
         format_func=lambda t: t if t == OTHER_TICKER else f"{config.TICKERS[t]} ({t})",
     )
     if choice != OTHER_TICKER:
