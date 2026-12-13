@@ -127,6 +127,25 @@
   5. Graphiques : fond des régimes limité au panneau des volatilités (le cours redevient lisible) ; cône recadré sur la zone utile, avec les maxima coupés indiqués en haut (« max 250 % ↑ »).
 - **Vérifié après les améliorations** : 58 tests passent ; scénarios d'interface (ENR.DE Max / 1 an / drawdown, XXXX, SMA Solar, fenêtre 120 j) sans exception ; captures d'écran de l'application réelle relues.
 
+## Étape 7 — Préparation du déploiement sur Streamlit Community Cloud (2026-12-13)
+
+- **Demandé à l'IA** : vérifier que les CSV de `data/` sont suivis par git, que `requirements.txt` contient tout ce dont l'application a besoin (versions compatibles, rien qui ne serve qu'au développement), qu'aucun chemin ne dépend de Windows, que l'application fonctionne lancée depuis la racine du dépôt ; recommander une version de Python ; corriger sans commiter.
+- **Constats** :
+  - `data/ENR.DE.csv`, `data/S92.DE.csv` et `data/_GDAXI.csv` sont suivis par git ; `git check-ignore` confirme qu'aucun n'est ignoré.
+  - Chemins : tous construits avec `pathlib` à partir de l'emplacement des fichiers (`Path(__file__)`), donc indépendants du dossier de lancement et du système. Le seul antislash du code est dans un commentaire.
+  - `requirements.txt` posait trois problèmes : `pytest` (développement uniquement), `arch` (le GARCH bonus n'est pas implémenté) et des minimums trop bas (`streamlit>=1.35` alors que le code utilise des options plus récentes, comme `width="stretch"` sur un bouton et `delta_arrow` dans `st.metric` ; `pandas>=2.1` jamais testé).
+  - numpy 2.5 (version testée) exige Python ≥ 3.12. Seul Python 3.12 est installé sur la machine : c'est la seule version réellement testée.
+- **Corrections** :
+  - `requirements.txt` : `streamlit>=1.68,<2`, `pandas>=3.1,<4`, `numpy>=2.0,<3`, `plotly>=7.2,<8`, `yfinance>=1.8,<2`. Les minimums sont les versions testées ; la borne haute protège d'une version majeure future qui casserait la compatibilité. numpy garde un minimum large (usage basique) pour ne pas bloquer l'installation sous Python 3.11.
+  - `pytest` déplacé dans `requirements-dev.txt` ; `arch` noté en commentaire, à ajouter si l'étape GARCH est faite.
+- **Vérifié dans un environnement vierge** (nouveau venv Python 3.12, `pip install -r requirements.txt` uniquement, comme le fera Streamlit Cloud) :
+  - seules les 5 bibliothèques de l'application (et leurs dépendances) sont installées ;
+  - scénarios d'interface sans exception, lancés depuis la racine du dépôt puis depuis un autre dossier ;
+  - **panne de Yahoo Finance simulée** (requêtes réseau envoyées vers un proxy inexistant) : l'application bascule sur les CSV, affiche « Yahoo Finance est indisponible : affichage des données en cache, arrêtées au 11/12/2026 » et les mêmes KPI. Ce scénario, non testé à l'étape 5, est important sur Streamlit Cloud, où Yahoo bloque parfois les serveurs partagés ;
+  - 58 tests passent dans cet environnement (pytest ajouté pour l'occasion) comme dans le `.venv` du projet.
+- **Recommandation** : Python **3.12** sur Streamlit Cloud (version testée ; requise par numpy 2.5).
+- **Limite** : Python 3.11 n'a pas pu être testé (non installé). Il devrait fonctionner avec une version de numpy antérieure, mais rien ne le garantit.
+
 ## Limites de l'IA constatées
 
 - **Affirmation fausse sur l'état du projet** : l'IA a annoncé que l'environnement `.venv` n'existait pas, alors qu'il existait. Sa recherche de fichiers excluait volontairement ce dossier, et elle en a tiré une conclusion sans vérifier. Corrigé par l'utilisatrice → toujours confirmer un constat par une commande ciblée (`pip list`).

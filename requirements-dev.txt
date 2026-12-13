@@ -1,8 +1,10 @@
-# Dépendances de développement (vérification dans le notebook), en plus de requirements.txt.
+# Dépendances de développement, en plus de celles de l'application.
 # Installation : .venv\Scripts\python -m pip install -r requirements-dev.txt
 -r requirements.txt
-ipykernel>=6.29
+pytest>=8.0  # tests (tests/)
+ipykernel>=6.29  # exécution du notebook de vérification
 nbclient>=0.10
 nbformat>=5.10
-matplotlib>=3.8
+matplotlib>=3.8  # graphiques du notebook (visibles sur GitHub)
 kaleido>=1.0  # export des figures Plotly en PNG (captures du README)
+# arch>=6.3 : à ajouter dans requirements.txt si l'étape bonus GARCH est réalisée.
