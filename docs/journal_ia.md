@@ -28,6 +28,21 @@
   - 2 tests ajoutés : un jour figé est supprimé ; un jour plat dont le cours varie (cas du DAX ancien) est conservé. `pytest` : 11 tests passent. Cache régénéré.
 - **Choix de conception** : `load_prices` ne réécrit pas le cache à chaque chargement, pour que les CSV versionnés ne changent pas à chaque lancement de l'application. La mise à jour du cache se fait volontairement avec `refresh_cache`. Les tests se lancent avec `.venv\Scripts\python -m pytest`, qui rend le paquet `src` importable sans fichier de configuration supplémentaire.
 
+## Étape 2 — Indicateurs (2026-12-13)
+
+- **Demandé à l'IA** : implémenter `src/indicators.py` avec toutes les formules de la section 6 (sauf GARCH), écrire `tests/test_indicators.py` (section 10), donner les valeurs actuelles d'ENR.DE.
+- **Produit** : fonctions pures pour le rendement log, la vol glissante, l'EWMA, Parkinson, Garman-Klass, le percentile (actuel et en expansion), le z-score, les régimes, le cône, la comparaison au DAX (ratio, bêta, corrélation), le drawdown et les jours extrêmes. Deux fonctions de synthèse (`volatility_table`, `market_comparison`) et `change_over` pour la variation sur 1 mois du KPI.
+- **Vérifié** :
+  - `pytest` : 39 tests passent (11 data loader + 28 indicateurs). Ils couvrent tous les tests de la section 10, plus un contrôle de chaque formule contre un calcul fait à la main dans le test : EWMA pas à pas, Parkinson et Garman-Klass avec une amplitude constante (résultat connu), percentile en expansion identique sur l'historique tronqué (preuve qu'il ne regarde pas vers le futur).
+  - EWMA : la récursion exacte rejoint l'équivalent pandas cité dans CLAUDE.md après 1 000 jours. L'écart ne vient que de l'initialisation.
+  - Cohérence avec les événements connus : les deux plus fortes baisses d'ENR.DE sont le 23/06/2023 (−37,3 %, avertissement sur Siemens Gamesa) et le 26/10/2023 (−35,5 %, demande de garanties publiques), ce qui correspond à la crise de 2023 citée dans le cahier des charges.
+  - Valeurs ENR.DE au 11/12/2026 : vol 20 j 58,3 %, 60 j 58,7 %, 120 j 53,4 %, percentile 84,1 %, z-score 0,45, régime Élevé, ratio vs DAX 3,45, bêta 1,83.
+- **Interprétations à valider (la section 6 ne les précise pas)** :
+  - EWMA : la variance initiale (20 premiers rendements) est calculée avec ddof=1 et affectée au 21e jour, pour n'utiliser que le passé.
+  - Régimes aux bornes exactes : 25 → Normal, 75 → Normal, 90 → Élevé (« Calme < 25 » et « Extrême > 90 » imposent ces choix aux extrémités ; 75 → Normal est un choix).
+  - Comparaison marché : la jointure interne est faite sur les clôtures, avant le calcul des rendements, pour que les deux rendements d'un même jour couvrent la même période.
+  - Le drawdown reste une fraction (formule `C_t / max − 1`) ; il sera converti en % à l'affichage.
+
 ## Limites de l'IA constatées
 
 _(à compléter au fil des étapes)_
