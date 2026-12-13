@@ -73,6 +73,16 @@ RATIO_WINDOW: int = 60
 
 N_EXTREME_DAYS: int = 10
 
+# --- Lecture rapide (summary.py) ---------------------------------------------
+
+# En dessous de cet écart (en points de vol) sur un mois, la vol est dite « stable ».
+STABLE_CHANGE_POINTS: float = 2.0
+# Part de la variance expliquée par l'indice : en dessous du premier seuil, l'agitation est
+# « surtout propre au titre » ; au-dessus du second, « surtout liée au marché » ; entre les deux,
+# « partagée ».
+MARKET_SHARE_LOW: float = 40.0
+MARKET_SHARE_HIGH: float = 60.0
+
 # --- Régimes de volatilité (section 6, point 8) -----------------------------
 
 # Bornes en percentile historique de la vol 20 j.

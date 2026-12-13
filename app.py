@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import pandas as pd
 import streamlit as st
 
-from src import charts, config, data_loader
+from src import charts, config, data_loader, summary
 from src import indicators as ind
 
 OTHER_TICKER = "Autre ticker…"
@@ -42,6 +42,7 @@ class Analysis:
     percentile: float
     zscore: float
     regime: str | None
+    history_start: pd.Timestamp
 
 
 @st.cache_data(ttl=config.CACHE_TTL_SECONDS, show_spinner="Calcul des indicateurs…")
@@ -59,6 +60,7 @@ def analyse(prices: pd.DataFrame) -> Analysis:
         percentile=percentile,
         zscore=ind.zscore(table["vol_20"]),
         regime=ind.classify_regime(percentile),
+        history_start=table["vol_20"].first_valid_index(),
     )
 
 
@@ -150,11 +152,7 @@ def price_unit(ticker: str) -> str:
     return " €" if ticker.endswith(config.EURO_SUFFIXES) else ""
 
 
-def fmt(value: float, decimals: int = 1) -> str:
-    """Nombre au format français (virgule décimale), « n.d. » si absent."""
-    if pd.isna(value):
-        return "n.d."
-    return f"{value:,.{decimals}f}".replace(",", " ").replace(".", ",")
+fmt = summary.format_number  # nombres au format français
 
 
 def show_chart(fig, caption: str) -> None:
@@ -166,10 +164,17 @@ def show_chart(fig, caption: str) -> None:
 # --- En-tête -----------------------------------------------------------------------
 
 
-def regime_card(regime: str | None) -> None:
-    """KPI du régime, sur fond de la couleur du régime (rouge réservé à « Extrême »)."""
+def regime_card(regime: str | None, levels: dict[str, float]) -> None:
+    """KPI du régime, sur fond de sa couleur (rouge réservé à « Extrême »), avec le seuil
+    qui le sépare du régime suivant."""
     label = regime or "n.d."
     color = config.REGIME_COLORS.get(regime, "#f2f2f2")
+    next_step = {
+        "Calme": f"Normal au-delà de {fmt(levels['calme_max'], 0)} %",
+        "Normal": f"Élevé au-delà de {fmt(levels['normal_max'], 0)} %",
+        "Élevé": f"Extrême au-delà de {fmt(levels['eleve_max'], 0)} %",
+        "Extrême": f"seuil extrême : {fmt(levels['eleve_max'], 0)} %",
+    }.get(regime, "")
     st.markdown(
         f"""
         <div style="font-size:0.875rem;color:#555;margin-bottom:0.25rem;">Régime actuel</div>
@@ -178,17 +183,32 @@ def regime_card(regime: str | None) -> None:
             {label}
         </div>
         <div style="font-size:0.8rem;color:#666;margin-top:0.25rem;">
-            selon le percentile de la vol 20 j
+            vol 20 j · {next_step}
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
-def header(name: str, ticker: str, analysis: Analysis, market: pd.DataFrame | None) -> None:
-    """Titre, 4 KPI et emplacement de la lecture rapide."""
+def header(
+    name: str,
+    ticker: str,
+    analysis: Analysis,
+    market: pd.DataFrame | None,
+    result: data_loader.LoadResult,
+) -> None:
+    """Titre et date des données, 4 KPI, lecture rapide."""
     st.title(ticker if name == ticker else f"{name} ({ticker})")
-    ratio = ind.last_valid(market["vol_ratio"]) if market is not None else float("nan")
+    origin = "cache local" if result.from_cache else "Yahoo Finance"
+    st.caption(
+        f"Données au **{result.last_date:%d/%m/%Y}** (dernière séance) · source : {origin} · "
+        f"indicateurs calculés sur tout l'historique, depuis le {result.first_date:%d/%m/%Y}"
+    )
+
+    has_market = market is not None and not market.dropna(how="all").empty
+    ratio = ind.last_valid(market["vol_ratio"]) if has_market else float("nan")
+    index_vol = ind.last_valid(market["index_vol_60"]) if has_market else float("nan")
+    market_share = ind.last_valid(market["market_share"]) if has_market else float("nan")
 
     col1, col2, col3, col4 = st.columns(4)
     col1.metric(
@@ -200,26 +220,37 @@ def header(name: str, ticker: str, analysis: Analysis, market: pd.DataFrame | No
     )
     col2.metric(
         "Percentile historique",
-        f"{fmt(analysis.percentile, 0)} %",
+        f"{fmt(analysis.percentile, 0)}e / 100",
         delta=f"z-score {fmt(analysis.zscore, 2)}",
         delta_color="off",
         delta_arrow="off",
-        help="Part des jours, depuis le début de l'historique, où la vol 20 j était "
-        "inférieure ou égale à aujourd'hui.",
+        help="Rang de la vol 20 j actuelle dans tout l'historique : 84e signifie qu'elle est "
+        "supérieure ou égale à 84 % des séances passées.",
     )
     with col3:
-        regime_card(analysis.regime)
+        regime_card(analysis.regime, analysis.levels)
     col4.metric(
         f"Ratio vs {config.BENCHMARK_NAME}",
         f"{fmt(ratio, 2)} ×",
+        delta=f"vol 60 j du {config.BENCHMARK_NAME} : {fmt(index_vol)} %",
+        delta_color="off",
+        delta_arrow="off",
         help=f"Vol 60 j du titre / vol 60 j du {config.BENCHMARK_NAME}. "
         "Au-dessus de 1 : le titre est plus agité que le marché.",
     )
 
-    # Étape 6 : texte généré par src/summary.py.
+    text = summary.build_summary(
+        name=name,
+        vol_20=analysis.vol_20,
+        percentile=analysis.percentile,
+        regime=analysis.regime,
+        change_1m=analysis.vol_20_change,
+        history_start=analysis.history_start,
+        ratio=ratio,
+        market_share=market_share,
+    )
     with st.container(border=True):
-        st.markdown("**Lecture rapide**")
-        st.caption("Le résumé automatique de la situation sera ajouté à l'étape suivante.")
+        st.markdown(f"**Lecture rapide** — {text}")
 
 
 # --- Onglets -----------------------------------------------------------------------
@@ -236,7 +267,7 @@ def tab_evolution(analysis: Analysis, start, main_window: int, unit: str, name: 
     )
     caption = (
         "En haut le cours, en bas la volatilité annualisée sur 20, 60 et 120 jours et "
-        "l'EWMA, qui réagit plus vite. Le fond indique le régime : bleu calme, beige élevé, "
+        "l'EWMA, qui réagit plus vite. Le fond du graphique du bas indique le régime : bleu calme, beige élevé, "
         "rouge extrême, blanc normal. Le régime dépend **uniquement de la vol 20 j** : un fond "
         "« calme » peut donc coexister avec des vol 60/120 j encore hautes, qui gardent la "
         "trace d'un choc plus ancien. Le fond ne commence qu'après 250 jours d'historique, car "
@@ -258,7 +289,8 @@ def tab_current(analysis: Analysis, start, name: str) -> None:
         "Pour chaque durée de calcul, la zone claire va du minimum au maximum historique, la "
         "zone foncée contient la moitié centrale des jours, la ligne bleue est la médiane. "
         "Un losange au-dessus de la zone foncée signale une volatilité inhabituellement haute "
-        "pour cette durée. Calculé sur tout l'historique, quelle que soit la période affichée.",
+        "pour cette durée. Les maxima hors cadre sont indiqués en haut du graphique. "
+        "Calculé sur tout l'historique, quelle que soit la période affichée.",
     )
     show_chart(
         charts.volatility_histogram(
@@ -396,7 +428,13 @@ Toutes les volatilités sont annualisées (× √252) et exprimées en %.
   (bêta × vol du {config.BENCHMARK_NAME})², la part qui suit le marché, plus une variance
   propre au titre. Exemple vérifié dans `notebooks/verification_calculs.ipynb` : au 11/12/2026,
   le marché n'expliquait que 28 % de la variance 60 j de Siemens Energy, malgré un bêta de 1,83.
-  Un bêta élevé ne signifie donc pas que le risque vient surtout du marché.
+  Un bêta élevé ne signifie donc pas que le risque vient surtout du marché. Cette part
+  (égale à la corrélation au carré sur 60 jours) est reprise dans la lecture rapide :
+  sous 40 %, l'agitation est dite « surtout propre au titre » ; au-dessus de 60 %,
+  « surtout liée au marché » ; entre les deux, « partagée ».
+- **Lecture rapide** : texte généré automatiquement à partir des indicateurs ci-dessus,
+  sans aucune prévision ni recommandation. La vol 20 j est dite « stable » si elle a varié
+  de moins de 2 points en un mois.
 - **Z-score et percentile** peuvent sembler se contredire : quelques pics extrêmes gonflent la
   moyenne et l'écart-type, ce qui abaisse le z-score. Les régimes reposent sur le percentile,
   qui n'est pas sensible à ces valeurs extrêmes.
@@ -448,7 +486,7 @@ def main() -> None:
     )
     start = display_start(result.last_date, period)
 
-    header(name, ticker, analysis, market)
+    header(name, ticker, analysis, market, result)
     tabs = st.tabs(
         ["Évolution", "Situation actuelle", "Comparaison marché", "Événements", "Méthodologie"]
     )

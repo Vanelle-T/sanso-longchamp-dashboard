@@ -254,10 +254,26 @@ def rolling_correlation(
     return corr.rename(f"corr_{window}")
 
 
+def market_variance_share(
+    stock_returns: pd.Series,
+    index_returns: pd.Series,
+    window: int = config.RATIO_WINDOW,
+) -> pd.Series:
+    """Part (%) de la variance du titre expliquée par l'indice, sur `window` jours.
+
+    Modèle de marché (validé à l'étape 3) : var_titre = (bêta x vol_indice)² + var_propre,
+    avec un bêta calculé sur la même fenêtre. La part du marché vaut alors
+    (bêta x vol_indice)² / var_titre, ce qui est exactement la corrélation au carré.
+    """
+    corr = stock_returns.rolling(window, min_periods=window).corr(index_returns)
+    return (corr**2 * TO_PERCENT).rename(f"market_share_{window}")
+
+
 def market_comparison(stock_close: pd.Series, index_close: pd.Series) -> pd.DataFrame:
     """Tableau de comparaison titre / indice sur les dates communes.
 
-    Colonnes : vol 20 et 60 j du titre et de l'indice, ratio 60 j, bêta et corrélation 120 j.
+    Colonnes : vol 20 et 60 j du titre et de l'indice, ratio 60 j, bêta et corrélation 120 j,
+    part de la variance du titre expliquée par l'indice sur 60 j.
     """
     closes = align_closes(stock_close, index_close)
     r_stock = log_returns(closes["stock"])
@@ -272,6 +288,7 @@ def market_comparison(stock_close: pd.Series, index_close: pd.Series) -> pd.Data
     )
     out["beta"] = rolling_beta(r_stock, r_index)
     out["correlation"] = rolling_correlation(r_stock, r_index)
+    out["market_share"] = market_variance_share(r_stock, r_index, ratio_window)
     return out
 
 

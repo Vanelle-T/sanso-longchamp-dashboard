@@ -105,6 +105,28 @@
 - **Corrigé après relecture visuelle** : le tableau des événements affichait des points décimaux (« -37.3 % ») ; il utilise maintenant la virgule française (« -37,3 % »).
 - **Non testé directement** : l'avertissement « données en cache » dans l'interface. La bascule sur le cache elle-même est couverte par les tests de `data_loader`.
 
+## Étape 6 — Lecture rapide et lisibilité (2026-12-13)
+
+- **Demandé à l'IA** : écrire `src/summary.py` (3 ou 4 phrases factuelles : niveau et percentile, régime, évolution sur un mois, comparaison au DAX), avec des tests ; le brancher sous les KPI ; vérifier le texte pour ENR.DE et S92.DE ; relire le dashboard comme un gérant pressé et appliquer les 5 améliorations de lisibilité les plus utiles. Le message contenait encore le texte modèle « [TES REMARQUES ICI] » : aucune remarque de l'utilisatrice n'a été reçue, l'IA l'a signalé au lieu d'en inventer.
+- **Produit** :
+  - `src/summary.py` : une fonction par phrase, sans calcul financier ni Streamlit. Seuils de formulation dans `config.py` (« stable » sous 2 points de variation ; agitation « surtout propre au titre » sous 40 % de variance expliquée par le DAX, « surtout liée au marché » au-delà de 60 %, « partagée » entre les deux).
+  - `indicators.market_variance_share` : part de la variance du titre expliquée par le DAX sur 60 jours. C'est la décomposition validée à l'étape 3 (bêta sur la même fenêtre), qui se simplifie en corrélation². Un test la recoupe avec la formule détaillée (bêta × vol DAX)² / variance du titre.
+  - `tests/test_summary.py` (nouveau fichier, hors de la liste de la section 5) : 18 tests, dont l'absence de tout mot de recommandation ou de prévision pour toutes les combinaisons de régime, de tendance et de part de marché.
+- **Textes obtenus** :
+  - ENR.DE : « La volatilité à 20 jours de Siemens Energy est de 58,3 %, supérieure ou égale à celle de 84 % des séances depuis octobre 2020. Elle se situe en régime élevé, entre le 75e et le 90e percentile de son historique. Elle a baissé de 19,7 points en un mois. Sur 60 jours, sa volatilité est 3,45 fois celle du DAX, et les mouvements du DAX n'expliquent qu'environ 28 % de ses variations : l'agitation est surtout propre au titre. »
+  - S92.DE : 56,0 %, 58 % des séances depuis septembre 2008, régime normal, baisse de 14,8 points, 3,71 fois le DAX, 18 % expliqués par le DAX.
+- **Vérifié** : chaque chiffre des deux textes a été recalculé indépendamment avec pandas, sans passer par les fonctions du projet (vol 20 j et sa valeur 21 séances plus tôt, percentile, ratio, corrélation² sur les 60 derniers rendements alignés, date de début). Tous concordent. Les 28 % d'ENR.DE sont identiques à la décomposition faite à la main dans le notebook (28,3 %).
+- **Corrections pendant l'étape** :
+  - Le texte écrivait « 3,4 fois » alors que le KPI affichait « 3,45 × » : aligné sur 2 décimales.
+  - « Sur 60 jours, elle est 3,45 fois… » : « elle » renvoyait à la vol 20 j de la phrase précédente alors que le ratio porte sur 60 jours. Remplacé par « sa volatilité ».
+- **5 améliorations de lisibilité appliquées** (relecture « gérant pressé ») :
+  1. Date des données et source sous le titre (« Données au 11/12/2026… ») : on sait d'emblée de quand date le chiffre.
+  2. Percentile affiché comme un rang (« 84e / 100 ») et non « 84 % », pour ne pas le confondre avec une volatilité en %.
+  3. Carte du régime : seuil du régime suivant (« Extrême au-delà de 68 % ») : on voit la marge restante.
+  4. Ratio vs DAX : la vol 60 j du DAX est affichée en dessous (17,0 %), pour donner l'échelle.
+  5. Graphiques : fond des régimes limité au panneau des volatilités (le cours redevient lisible) ; cône recadré sur la zone utile, avec les maxima coupés indiqués en haut (« max 250 % ↑ »).
+- **Vérifié après les améliorations** : 58 tests passent ; scénarios d'interface (ENR.DE Max / 1 an / drawdown, XXXX, SMA Solar, fenêtre 120 j) sans exception ; captures d'écran de l'application réelle relues.
+
 ## Limites de l'IA constatées
 
 - **Affirmation fausse sur l'état du projet** : l'IA a annoncé que l'environnement `.venv` n'existait pas, alors qu'il existait. Sa recherche de fichiers excluait volontairement ce dossier, et elle en a tiré une conclusion sans vérifier. Corrigé par l'utilisatrice → toujours confirmer un constat par une commande ciblée (`pip list`).

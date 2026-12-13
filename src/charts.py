@@ -265,7 +265,8 @@ def evolution_chart(
         )
         fig.update_yaxes(tickformat=".0%", title_text="Drawdown", row=3, col=1)
 
-    _add_regime_bands(fig, data["regime"], rows=[1, 2])
+    # Fond des régimes sous les seules courbes de volatilité : le cours reste lisible.
+    _add_regime_bands(fig, data["regime"], rows=[2])
     _apply_layout(fig, title, height=720 if show_drawdown else 620)
     _date_axes(fig)
     fig.update_layout(hovermode="x unified")
@@ -328,7 +329,30 @@ def volatility_cone_chart(cone: pd.DataFrame, title: str) -> go.Figure:
     _apply_layout(fig, title, height=480)
     fig.update_xaxes(title_text="Fenêtre de calcul")
     fig.update_yaxes(title_text=VOL_AXIS_TITLE, ticksuffix=" %", rangemode="tozero")
+    _zoom_cone(fig, cone, x)
     return fig
+
+
+def _zoom_cone(fig: go.Figure, cone: pd.DataFrame, x: list[str]) -> None:
+    """Recadre le cône sur la zone utile quand quelques maxima extrêmes l'écrasent.
+
+    Le haut de l'axe est fixé à 1,6 fois le plus haut des 75e percentiles et des valeurs
+    actuelles ; chaque maximum coupé est indiqué en haut du graphique, pour ne rien cacher.
+    """
+    top = 1.6 * max(cone["q75"].max(), cone["current"].max())
+    if cone["max"].max() <= top:
+        return
+    fig.update_yaxes(range=[0, top])
+    for label, value in zip(x, cone["max"]):
+        if value > top:
+            fig.add_annotation(
+                x=label,
+                y=top,
+                text=f"max {value:.0f} % ↑",
+                showarrow=False,
+                yanchor="top",
+                font={"size": 10, "color": INK_SECONDARY},
+            )
 
 
 def volatility_histogram(

@@ -190,6 +190,28 @@ def test_comparaison_marche_jointure_interne_et_ratio() -> None:
         assert comparison[col].dropna().to_numpy() == pytest.approx(1.0)
 
 
+def test_part_du_marche_egale_la_decomposition_de_variance() -> None:
+    rng = np.random.default_rng(7)
+    r_index = series(rng.normal(0, 0.01, 200))
+    r_stock = series(1.5 * r_index.to_numpy() + rng.normal(0, 0.02, 200))
+    window = 60
+
+    share = ind.market_variance_share(r_stock, r_index, window)
+
+    # Formule détaillée sur la dernière fenêtre : (bêta x vol indice)² / variance du titre.
+    s, m = r_stock.iloc[-window:], r_index.iloc[-window:]
+    beta = s.cov(m) / m.var()
+    expected = (beta**2 * m.var()) / s.var() * 100
+    assert share.iloc[-1] == pytest.approx(expected)
+    assert share.iloc[: window - 1].isna().all()
+
+
+def test_part_du_marche_vaut_100_si_le_titre_suit_exactement_l_indice() -> None:
+    r = gaussian_returns(n=100)
+
+    assert ind.market_variance_share(2 * r, r, 60).dropna().to_numpy() == pytest.approx(100.0)
+
+
 def test_jours_extremes() -> None:
     close = series([100.0, 101.0, 80.0, 81.0, 120.0, 121.0])
     extremes = ind.extreme_days(close, n=2)
