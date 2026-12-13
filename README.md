@@ -113,8 +113,10 @@ git commit -m "Mise à jour du cache de données"
 ├── docs/
 │   ├── journal_ia.md       # Journal d'utilisation de l'IA
 │   └── captures/           # Captures d'écran du README
+├── .streamlit/config.toml  # Thème de l'application
 ├── requirements.txt        # Dépendances de l'application
-└── requirements-dev.txt    # Dépendances de développement (tests, notebook)
+├── requirements-dev.txt    # Dépendances de développement (tests, notebook)
+└── CLAUDE.md               # Cahier des charges rédigé pour encadrer l'IA
 ```
 
 Le code suit une chaîne simple : **chargement → calculs → graphiques → présentation**. Chaque couche ne dépend que de la précédente, ce qui permet de tester les calculs sans lancer l'application.

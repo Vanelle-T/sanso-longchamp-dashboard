@@ -50,7 +50,7 @@ Toute fonctionnalité ajoutée doit servir l'une de ces lignes. Pas de fonctionn
 
 ## 4. Stack technique
 
-- Python 3.11 / 3.12
+- Python 3.12
 - `yfinance`, `pandas`, `numpy` : récupération et calculs
 - `plotly` : graphiques interactifs
 - `streamlit` : application web
@@ -114,7 +114,7 @@ Notations : `C` clôture, `O` ouverture, `H` plus haut, `L` plus bas (prix ajust
     - **Corrélation glissante 120 j**.
 11. **Drawdown** : `C_t / max(C_1..C_t) − 1` ; drawdown maximal sur la période affichée.
 12. **Jours extrêmes** : 10 plus grandes valeurs de `|r_t|` (date, rendement simple en %, `C_t`).
-13. **GARCH(1,1)** (bonus) : avec `arch`, rendements ×100, loi normale ou Student, prévision de la volatilité annualisée à 1, 5 et 20 jours. Afficher clairement « estimation de modèle, pas une certitude ».
+13. **GARCH(1,1)** : avec `arch`, rendements ×100, loi normale ou Student, prévision de la volatilité annualisée à 1, 5 et 20 jours. Afficher clairement « estimation de modèle, pas une certitude ».
 
 ## 7. Dashboard — disposition
 

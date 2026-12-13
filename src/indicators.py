@@ -265,7 +265,7 @@ def market_variance_share(
 ) -> pd.Series:
     """Part (%) de la variance du titre expliquée par l'indice, sur `window` jours.
 
-    Modèle de marché (validé à l'étape 3) : var_titre = (bêta x vol_indice)² + var_propre,
+    Modèle de marché (vérifié dans notebooks/verification_calculs.ipynb) : var_titre = (bêta x vol_indice)² + var_propre,
     avec un bêta calculé sur la même fenêtre. La part du marché vaut alors
     (bêta x vol_indice)² / var_titre, ce qui est exactement la corrélation au carré.
     """
@@ -327,7 +327,7 @@ def extreme_days(close: pd.Series, n: int = config.N_EXTREME_DAYS) -> pd.DataFra
     )
 
 
-# --- 13. GARCH(1,1) (bonus) ----------------------------------------------------
+# --- 13. GARCH(1,1) ------------------------------------------------------------
 
 
 @dataclass

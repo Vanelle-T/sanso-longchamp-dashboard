@@ -186,6 +186,21 @@
 - **Produit** : section 0 réécrite (compte rendu de fin d'étape sur ce qui a été fait, vérifié et incertain ; Python 3.12 via `.venv\Scripts\python` ; vérification de l'état du projet par commande ; branche principale `main`, branches dédiées et Pull Requests, pas de commit sans demande ; règle sur les mentions d'attribution) ; sections 4, 5, 7 et 10 mises à jour (GARCH réalisé, `requirements-dev.txt`, `test_summary.py`, tests GARCH).
 - **Vérifié** : section 6 identique octet pour octet à la version précédente (comparaison automatique) ; plus aucune mention de niveau en finance ni de consigne pédagogique ; 68 tests passent.
 
+## Étape 9 — Revue finale (2026-12-13, branche `main`)
+
+- **Demandé à l'IA** : une revue finale « comme un recruteur exigeant » : couverture des besoins de la section 2, README utilisable depuis zéro et à jour, `CLAUDE.md` professionnel et à jour, absence de code mort, de `print` de debug et de fichiers inutiles, clarté des noms et commentaires, pytest.
+- **Vérifié** :
+  - analyse statique (script `ast`) : aucun import inutilisé, aucune fonction jamais appelée, aucune fonction sans docstring ;
+  - recherche de `print`, `TODO` et de formulations périmées ;
+  - clone neuf du dépôt, installation et lancement exactement selon les commandes du README (Windows), 68 tests passés ; 6 scénarios d'interface sans exception ; notebook ré-exécuté sans erreur.
+- **Problèmes trouvés et corrigés** :
+  1. Constante `DEFAULT_TICKER` définie mais jamais utilisée : le titre par défaut dépendait de l'ordre du dictionnaire. Elle est maintenant utilisée pour la sélection initiale.
+  2. `data/.gitkeep` et `docs/captures/.gitkeep` inutiles (dossiers non vides) : supprimés.
+  3. Commentaires internes périmés dans `indicators.py` (« bonus », « validé à l'étape 3 ») : remplacés.
+  4. `CLAUDE.md` : « Python 3.11 / 3.12 » contredisait la section 0 (3.12 seul testé) ; mot « (bonus) » retiré au point 13 de la section 6, formules inchangées.
+  5. README : `CLAUDE.md` et `.streamlit/config.toml` manquaient dans la structure du code.
+- **Conservé volontairement** : le `print` de `data_loader.py` est la sortie de la commande `python -m src.data_loader` (affichage des fichiers mis à jour), pas un reste de debug ; `annualized_volatility` n'est utilisée que par les tests, car elle sert de référence au test exigé « vol de rendements constants = 0 ».
+
 ## Limites de l'IA constatées
 
 - **Affirmation fausse sur l'état du projet** : l'IA a annoncé que l'environnement `.venv` n'existait pas, alors qu'il existait. Sa recherche de fichiers excluait volontairement ce dossier, et elle en a tiré une conclusion sans vérifier. Corrigé par l'utilisatrice → toujours confirmer un constat par une commande ciblée (`pip list`).
