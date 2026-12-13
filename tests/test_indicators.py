@@ -67,6 +67,12 @@ def test_regimes_aux_seuils(percentile: float, expected: str) -> None:
     assert ind.classify_regime(percentile) == expected
 
 
+def test_niveaux_de_vol_des_seuils_de_regimes() -> None:
+    levels = ind.regime_levels(series(np.arange(0, 101)))
+
+    assert levels == {"calme_max": 25.0, "normal_max": 75.0, "eleve_max": 90.0}
+
+
 def test_regime_nan_renvoie_none() -> None:
     assert ind.classify_regime(float("nan")) is None
 

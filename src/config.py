@@ -80,7 +80,7 @@ REGIME_LABELS: list[str] = ["Calme", "Normal", "Élevé", "Extrême"]
 
 # Couleurs : une couleur principale, rouge réservé au régime extrême (section 7).
 REGIME_COLORS: dict[str, str] = {
-    "Calme": "#d8e6f3",
+    "Calme": "#9dc8f7",
     "Normal": "#f2f2f2",
     "Élevé": "#f6d9a8",
     "Extrême": "#e8a3a3",

@@ -68,6 +68,24 @@
   - Ajout d'une explication sur la forme en « plateau » des pics : un krach unique reste 20 séances dans la fenêtre glissante, puis en sort d'un coup. C'est un effet de la méthode, que l'EWMA atténue.
 - **Limite de la vérification** : le calcul « à la main » est écrit par la même IA que le code vérifié. Il est indépendant dans sa méthode (boucles explicites, aucune fonction du projet), mais une erreur de compréhension de la formule pourrait se retrouver des deux côtés. La garantie vient du fait que chaque étape de calcul suit littéralement la section 6 et peut être relue ligne à ligne.
 
+## Étape 4 — Graphiques (2026-12-13)
+
+- **Demandé à l'IA** : vérifier si `src/charts.py` et `src/summary.py` contenaient du code d'une demande interrompue, puis écrire une fonction Plotly par graphique de la section 7, sans calcul financier dedans, et vérifier visuellement une image de chaque graphique pour ENR.DE.
+- **Constat initial** : `src/charts.py`, `src/summary.py` et `app.py` étaient vides (0 octet). Aucun travail interrompu.
+- **Décision prise avec l'utilisatrice** : installation de `kaleido` (export des figures en PNG, avec le Chrome déjà installé), ajouté à `requirements-dev.txt`.
+- **Produit** : 7 fonctions dans `src/charts.py` (`evolution_chart`, `volatility_cone_chart`, `volatility_histogram`, `estimators_chart`, `market_volatility_chart`, `volatility_ratio_chart`, `beta_correlation_chart`). Elles reçoivent des résultats déjà calculés et ne font que de la mise en forme. Pour respecter cette règle, le calcul des seuils de régimes à afficher sur l'histogramme a été placé dans `indicators.py` (`regime_levels`), avec un test.
+- **Choix de style** :
+  - fond blanc, une couleur principale (bleu), orange pour l'EWMA, gris pour le DAX, rouge réservé au régime extrême ;
+  - vol 20/60/120 j en dégradé de bleu (du plus foncé au plus clair), la fenêtre principale plus épaisse ;
+  - palettes contrôlées avec un outil qui mesure si deux couleurs voisines restent distinguables, y compris pour les daltonismes courants. Le premier bleu proposé a échoué au contrôle et a été remplacé ;
+  - bêta et corrélation dans deux graphiques alignés plutôt qu'un graphique à double axe, qui pourrait suggérer un lien inventé entre deux échelles ;
+  - virgule décimale française, dates au format jj/mm/aaaa dans les infobulles.
+- **Vérifié** : chaque graphique a été exporté en PNG et relu visuellement. Défauts trouvés et corrigés : légende qui chevauchait le titre, fond des régimes trop vif (puis couleur « calme » trop pâle), étiquette « bêta = 1 » barrée par la courbe, titre d'axe du drawdown trop long, « de 1 » sans unité. `pytest` : 40 tests passent.
+- **Constats sur les données, à expliquer dans le dashboard** :
+  - Le fond des régimes ne commence qu'en octobre 2021, car le percentile en expansion exige 250 valeurs (pas de regard vers le futur).
+  - Entre les deux chocs de 2023, le fond est « calme » alors que les vol 60 j et 120 j restent hautes : le régime ne dépend que de la vol 20 j, qui était alors basse.
+  - Sur 1 an, les estimateurs Parkinson et Garman-Klass sont souvent 10 à 20 points sous la vol close-to-close : ils ignorent les écarts de cours entre la clôture et l'ouverture du lendemain.
+
 ## Limites de l'IA constatées
 
 - **Affirmation fausse sur l'état du projet** : l'IA a annoncé que l'environnement `.venv` n'existait pas, alors qu'il existait. Sa recherche de fichiers excluait volontairement ce dossier, et elle en a tiré une conclusion sans vérifier. Corrigé par l'utilisatrice → toujours confirmer un constat par une commande ciblée (`pip list`).
@@ -75,4 +93,5 @@
 - **Formules absentes du cahier des charges** : quand une formule manque (initialisation EWMA, bornes exactes des régimes, décomposition du risque), l'IA doit faire un choix. Ces choix ont été signalés et, pour la décomposition, validés avant le codage ; ils restent des interprétations.
 - **Textes écrits avant les résultats** : l'IA a rédigé des interprétations avant d'exécuter le notebook. Elles ont dû être relues et ajustées selon les vrais chiffres. Un commentaire produit par l'IA ne vaut qu'une fois confronté aux sorties réelles.
 - **Auto-vérification** : quand l'IA écrit à la fois le code et sa vérification, une même erreur de compréhension peut se retrouver des deux côtés. Les vérifications les plus solides restent celles qui confrontent les résultats à des faits extérieurs (dates des krachs de 2023, résultats connus de cas synthétiques).
+- **Graphiques non vérifiables sans rendu** : le code des graphiques était juste, mais les premiers rendus avaient cinq défauts de mise en page (chevauchements, couleurs). Ils n'étaient visibles qu'en regardant les images : un graphique produit par l'IA doit être affiché et relu, pas seulement exécuté.
 - **Commandes mal construites** : une commande shell trop compliquée n'a rien modifié sans afficher d'erreur. Sans contrôle après coup, l'IA aurait pu croire la modification appliquée.

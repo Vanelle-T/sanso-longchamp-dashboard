@@ -169,6 +169,19 @@ def classify_regime(percentile: float) -> str | None:
     return extreme
 
 
+def regime_levels(series: pd.Series) -> dict[str, float]:
+    """Valeurs de vol correspondant aux seuils de régimes (25e, 75e, 90e percentiles).
+
+    Sert à tracer les frontières des régimes sur l'histogramme. Calculées par
+    `Series.quantile` (interpolation linéaire) sur tout l'historique non NaN.
+    """
+    history = series.dropna()
+    return {
+        name: float(history.quantile(threshold / TO_PERCENT))
+        for name, threshold in config.REGIME_THRESHOLDS.items()
+    }
+
+
 def regime_series(percentiles: pd.Series) -> pd.Series:
     """Applique `classify_regime` à une série de percentiles (ex. en expansion)."""
     return percentiles.map(classify_regime).rename("regime")
