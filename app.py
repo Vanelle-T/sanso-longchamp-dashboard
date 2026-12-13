@@ -70,6 +70,12 @@ def compare_to_market(stock_close: pd.Series, index_close: pd.Series) -> pd.Data
     return ind.market_comparison(stock_close, index_close)
 
 
+@st.cache_data(ttl=config.CACHE_TTL_SECONDS, show_spinner="Estimation du modèle GARCH…")
+def fit_garch(returns: pd.Series) -> ind.GarchResult:
+    """GARCH(1,1) estimé sur tout l'historique, gardé 12 h en mémoire."""
+    return ind.garch_forecast(returns)
+
+
 def load_benchmark() -> data_loader.LoadResult | None:
     """Cours du DAX, ou None s'ils sont indisponibles (l'onglet marché l'indiquera)."""
     try:
@@ -314,6 +320,52 @@ def tab_current(analysis: Analysis, start, name: str) -> None:
         "l'ouverture du lendemain : quand ils sont nettement plus bas, la volatilité vient "
         "surtout de sauts de cours entre deux séances (annonces hors séance, par exemple).",
     )
+    garch_block(analysis, name)
+
+
+def garch_block(analysis: Analysis, name: str) -> None:
+    """Prévision de volatilité du modèle GARCH(1,1), avec ses repères et ses limites."""
+    st.subheader("Prévision de volatilité : modèle GARCH(1,1)")
+    st.warning(
+        "**Estimation de modèle, pas une certitude ; ne prévoit pas la direction du prix.** "
+        "Le modèle indique seulement l'ampleur des variations à laquelle s'attendre si le "
+        "comportement passé du titre se prolonge."
+    )
+    garch = fit_garch(analysis.table["log_return"])
+    if not garch.ok:
+        st.info(f"Prévision GARCH indisponible pour ce titre : {garch.message}.")
+        return
+
+    cols = st.columns(5)
+    for col, horizon in zip(cols, config.GARCH_HORIZONS):
+        label = "Prochaine séance" if horizon == 1 else f"Sur {horizon} séances"
+        col.metric(
+            label,
+            f"{fmt(garch.forecasts[horizon])} %",
+            help="Volatilité annualisée attendue en moyenne sur cet horizon.",
+        )
+    cols[3].metric("Vol 20 j actuelle", f"{fmt(analysis.vol_20)} %")
+    cols[4].metric(
+        "Long terme du modèle",
+        f"{fmt(garch.long_run_vol)} %",
+        help="Niveau vers lequel la prévision revient quand l'horizon s'allonge.",
+    )
+    show_chart(
+        charts.garch_forecast_chart(
+            garch.path,
+            garch.forecasts,
+            analysis.vol_20,
+            garch.long_run_vol,
+            f"{name} : volatilité attendue selon l'horizon",
+        ),
+        "Pour chaque horizon, la courbe donne la volatilité attendue en moyenne sur les "
+        "séances à venir. Elle part du niveau récent et revient progressivement vers le "
+        f"niveau de long terme du modèle. Persistance (alpha + beta) : "
+        f"{fmt(garch.persistence, 2)} ; un choc perd la moitié de son effet en "
+        f"{fmt(garch.half_life)} séances environ. Paramètres estimés sur tout l'historique : "
+        f"omega = {fmt(garch.omega, 3)}, alpha = {fmt(garch.alpha, 3)}, "
+        f"beta = {fmt(garch.beta, 3)}, loi de Student à {fmt(garch.nu)} degrés de liberté.",
+    )
 
 
 def tab_market(market: pd.DataFrame | None, start, name: str) -> None:
@@ -414,6 +466,7 @@ Toutes les volatilités sont annualisées (× √252) et exprimées en %.
 | Bêta (120 j) | Covariance(titre, {config.BENCHMARK_NAME}) / variance({config.BENCHMARK_NAME}) : sensibilité du titre aux mouvements du marché. |
 | Corrélation (120 j) | Force du lien entre les rendements du titre et du {config.BENCHMARK_NAME}, de -1 à 1. |
 | Drawdown | Baisse du cours depuis son plus haut atteint sur la période affichée. |
+| GARCH(1,1) | Modèle de la variance du jour : ω + α × (choc de la veille)² + β × (variance de la veille). Estimé sur tout l'historique (rendements × 100, loi de Student). **Persistance** α + β : part d'un choc qui subsiste le lendemain ; **demi-vie** : nombre de séances pour qu'un choc perde la moitié de son effet ; **long terme** : niveau vers lequel la volatilité revient, √(ω / (1 − α − β) × 252). La prévision à h séances est la volatilité annualisée attendue en moyenne sur ces h séances. |
 
 ### Points d'attention pour la lecture
 - **Effet « plateau » de la vol glissante** : une seule journée extrême reste dans la fenêtre
@@ -435,6 +488,11 @@ Toutes les volatilités sont annualisées (× √252) et exprimées en %.
 - **Lecture rapide** : texte généré automatiquement à partir des indicateurs ci-dessus,
   sans aucune prévision ni recommandation. La vol 20 j est dite « stable » si elle a varié
   de moins de 2 points en un mois.
+- **GARCH : un modèle, pas une certitude.** Il suppose que le comportement passé de la
+  volatilité se prolonge ; il ne prévoit ni les annonces, ni les chocs, ni la direction du prix.
+  Quand la persistance estimée est faible, la prévision revient en quelques séances vers le
+  niveau de long terme : au-delà de quelques semaines, elle n'apporte alors guère plus que ce
+  niveau moyen.
 - **Z-score et percentile** peuvent sembler se contredire : quelques pics extrêmes gonflent la
   moyenne et l'écart-type, ce qui abaisse le z-score. Les régimes reposent sur le percentile,
   qui n'est pas sensible à ces valeurs extrêmes.

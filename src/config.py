@@ -73,6 +73,11 @@ RATIO_WINDOW: int = 60
 
 N_EXTREME_DAYS: int = 10
 
+# GARCH(1,1) (section 6, point 13).
+GARCH_HORIZONS: list[int] = [1, 5, 20]
+GARCH_PATH_HORIZON: int = 120  # longueur de la trajectoire affichée (jours de Bourse)
+GARCH_MIN_OBS: int = 250  # nombre minimal de rendements pour estimer le modèle
+
 # --- Lecture rapide (summary.py) ---------------------------------------------
 
 # En dessous de cet écart (en points de vol) sur un mois, la vol est dite « stable ».

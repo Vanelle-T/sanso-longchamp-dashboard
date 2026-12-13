@@ -153,6 +153,39 @@
 - **Produit** : `README.md` en 8 sections (structure de la section 11), rédigé à la première personne ; 4 captures dans `docs/captures/` (en-tête, Évolution, Situation actuelle, Comparaison marché), prises sur l'application lancée en local avec les données au 11/12/2026. Les captures ont été recadrées après relecture : barre latérale coupée sur l'en-tête, onglets trop longs (limités aux deux premiers graphiques), titre du graphique suivant visible en bas.
 - **Vérifié** : chaque chiffre du README a été recontrôlé sur les données (vol, percentiles, médianes 41,5 % et 52,0 %, ratio, part du DAX, positions dans le cône) ; liens vers les 4 images valides ; exemples de la section « Utilisation de l'IA » tous repris du journal. Deux formulations inexactes corrigées avant remise : « habituée à plus d'agitation » remplacée par les médianes chiffrées, « identiques au centième de milliardième » (l'écart réel est de 10⁻¹³) remplacée par « à l'arrondi informatique près ».
 
+## Étape 8 bis — Modèle GARCH(1,1) (2026-12-13, branche `feature/garch`)
+
+- **Demandé à l'IA** : ajouter le GARCH(1,1) de la section 6, point 13 : `arch` dans `requirements.txt`, une fonction d'estimation (rendements × 100, loi de Student) renvoyant paramètres, persistance, demi-vie, vol de long terme et prévisions à 1, 5 et 20 jours, avec gestion des échecs ; un bloc dans l'onglet Situation actuelle (prévisions, repères, trajectoire, avertissement), mis en cache ; des tests ; un contrôle de bon sens sur ENR.DE et S92.DE ; la définition dans la Méthodologie.
+- **Produit** :
+  - `arch` était déjà installé dans le `.venv` (prévu par CLAUDE.md dès le départ) : ajouté à `requirements.txt` (`arch>=9.0,<10`), note retirée de `requirements-dev.txt`.
+  - `indicators.garch_forecast` : moyenne constante, GARCH(1,1), loi de Student. Ne lève jamais d'exception : renvoie `ok=False` et un message si l'historique est trop court, si l'estimation échoue ou ne converge pas, ou si la persistance est ≥ 1 (pas de niveau de long terme). Calculs dérivés isolés dans `garch_statistics` (persistance, demi-vie = ln 0,5 / ln persistance, vol de long terme = √(ω / (1 − α − β) × 252)) et `average_vol_path`.
+  - `charts.garch_forecast_chart` ; bloc `garch_block` dans `app.py`, estimation mise en cache 12 h (`st.cache_data`) ; ligne GARCH et point d'attention dans la Méthodologie.
+  - 10 tests : sur une série simulée avec des paramètres connus (α = 0,08, β = 0,90), persistance < 1, paramètres retrouvés, vol de long terme positive et proche de la valeur théorique (25,1 %), prévision qui se rapproche du long terme à chaque horizon ; calculs dérivés vérifiés à la main ; échecs propres (historique trop court, rendements constants → « l'estimation n'a pas convergé »).
+- **Choix à signaler (non précisé par la section 6)** : la « prévision à h jours » est la vol annualisée attendue **en moyenne sur les h prochaines séances** (moyenne des variances prévues), et non la vol du seul jour t+h. Elle est ainsi directement comparable à la vol glissante 20 j. Les deux coïncident à 1 jour. Moyenne du modèle : constante (non précisée non plus).
+- **Contrôle de bon sens (données au 11/12/2026)** :
+
+  | | Vol 20 j actuelle | Prochaine séance | 5 séances | 20 séances | Long terme | Persistance | Demi-vie |
+  |---|---|---|---|---|---|---|---|
+  | ENR.DE | 58,3 % | 44,1 % | 45,6 % | 47,3 % | 48,0 % | 0,76 | 2,5 séances |
+  | S92.DE | 56,0 % | 51,4 % | 55,0 % | 60,7 % | 64,9 % | 0,86 | 4,6 séances |
+
+  Pour les deux titres, l'écart entre la prévision et le long terme diminue à chaque horizon (ENR.DE : 3,9 → 2,4 → 0,8 → 0,3 → 0,1 point à 1, 5, 20, 60 et 120 séances). Les prévisions d'`arch` ont été recoupées avec la formule théorique du GARCH, variance(t+h) = long terme + persistance^(h−1) × (variance(t+1) − long terme) : écart maximal de 10⁻¹⁴.
+- **Hypothèse de l'IA corrigée** : l'IA avait écrit dans la Méthodologie que les krachs isolés de 2023 expliquaient la faible persistance de Siemens Energy. Testée avant remise, l'hypothèse s'est révélée en grande partie fausse : sans les deux krachs, la persistance ne passe que de 0,76 à 0,83 ; sur les seules données depuis 2024, elle vaut 0,72. La phrase a été remplacée par une formulation générale exacte.
+- **Vérifié** : 68 tests passent ; scénarios d'interface sans exception ; bloc relu à l'image dans l'application réelle ; installation dans un environnement vierge (`arch`, scipy, statsmodels installés sans erreur), scénarios et tests repassés.
+
+## Étape 8 ter — Mise à jour du README pour le GARCH (2026-12-13, branche `feature/garch`)
+
+- **Demandé à l'IA** : mettre à jour le README (retirer « GARCH non implémenté » des pistes ; ajouter le GARCH dans la description de l'onglet Situation actuelle, la méthodologie et les technologies ; ajouter l'exemple de l'explication erronée sur la persistance) ; ajouter une capture du bloc GARCH si utile ; vérifier la cohérence du README.
+- **Produit** : capture `docs/captures/5_garch.png` (bloc complet : avertissement, prévisions, trajectoire), paragraphe de lecture des chiffres GARCH, ligne GARCH dans la méthodologie, `arch` dans les technologies, limite de la prévision GARCH, 4e exemple dans « Utilisation de l'IA », piste « GARCH » remplacée par l'automatisation du cache.
+- **Vérifié** : plus aucune mention périmée (« 58 tests », « non implémenté », « Trois exemples ») ; nombre de tests (68) recompté avec `pytest --collect-only` ; 5 liens d'images valides ; chiffres du paragraphe GARCH identiques à l'application (44,1 %, 58,3 %, 48,0 %).
+- **Corrigé à la relecture** : deux phrases attribuaient à l'utilisatrice des vérifications que l'IA avait faites d'elle-même (« j'ai fait tester… »). Remplacées par des tournures factuelles (« l'hypothèse a été testée… », « la règle a été testée… »).
+
+## Étape 8 quater — Nettoyage de CLAUDE.md (2026-12-13, branche `feature/garch`)
+
+- **Demandé à l'IA** : rendre `CLAUDE.md`, public dans le dépôt, lisible comme un cahier des charges professionnel destiné à l'IA ; retirer les consignes d'explication pédagogique ; garder les règles techniques ; mettre à jour les sections dépassées ; ne pas toucher aux formules de la section 6 ; ajouter dans le README une phrase présentant `CLAUDE.md`. Ajouter aussi la règle : jamais de mention « Generated with Claude Code » ni de ligne « Co-Authored-By: Claude ».
+- **Produit** : section 0 réécrite (compte rendu de fin d'étape sur ce qui a été fait, vérifié et incertain ; Python 3.12 via `.venv\Scripts\python` ; vérification de l'état du projet par commande ; branche principale `main`, branches dédiées et Pull Requests, pas de commit sans demande ; règle sur les mentions d'attribution) ; sections 4, 5, 7 et 10 mises à jour (GARCH réalisé, `requirements-dev.txt`, `test_summary.py`, tests GARCH).
+- **Vérifié** : section 6 identique octet pour octet à la version précédente (comparaison automatique) ; plus aucune mention de niveau en finance ni de consigne pédagogique ; 68 tests passent.
+
 ## Limites de l'IA constatées
 
 - **Affirmation fausse sur l'état du projet** : l'IA a annoncé que l'environnement `.venv` n'existait pas, alors qu'il existait. Sa recherche de fichiers excluait volontairement ce dossier, et elle en a tiré une conclusion sans vérifier. Corrigé par l'utilisatrice → toujours confirmer un constat par une commande ciblée (`pip list`).

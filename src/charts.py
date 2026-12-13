@@ -496,3 +496,56 @@ def beta_correlation_chart(
     fig.update_yaxes(title_text="Corrélation", range=[-1, 1], row=2, col=1)
     fig.update_annotations(font={"size": 12, "color": INK_SECONDARY})
     return fig
+
+
+# --- Prévision GARCH ----------------------------------------------------------------
+
+
+def garch_forecast_chart(
+    path: pd.Series,
+    forecasts: dict[int, float],
+    current_vol: float,
+    long_run_vol: float,
+    title: str,
+) -> go.Figure:
+    """Trajectoire de la vol prévue par le GARCH selon l'horizon, avec ses deux repères.
+
+    `path` : vol annualisée attendue en moyenne sur les h prochains jours (index = h).
+    `forecasts` : horizons mis en avant (1, 5, 20 j). Repères : vol 20 j actuelle et
+    vol de long terme du modèle.
+    """
+    fig = go.Figure(
+        _line(path.index, path, "Prévision GARCH", VOL_COLORS["vol_20"], width=2,
+              showlegend=False)
+    )
+    fig.update_traces(hovertemplate="Sur %{x} j : %{y:.1f} %<extra>Prévision GARCH</extra>")
+    fig.add_trace(
+        go.Scatter(
+            x=list(forecasts),
+            y=list(forecasts.values()),
+            mode="markers+text",
+            marker={"color": VOL_COLORS["vol_20"], "size": 9},
+            text=[f"{h} j : {v:.0f} %" for h, v in forecasts.items()],
+            textposition="bottom right",
+            textfont={"color": INK, "size": 11},
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+    fig.add_hline(
+        y=current_vol,
+        line={"color": INK, "width": 1.2, "dash": "dot"},
+        annotation_text=f"Vol 20 j actuelle : {current_vol:.0f} %",
+        annotation_position="top right",
+        annotation_font={"size": 11, "color": INK},
+    )
+    _hline(fig, long_run_vol, f"Long terme du modèle : {long_run_vol:.0f} %")
+    _apply_layout(fig, title, height=380)
+    fig.update_layout(hovermode="x")
+    low = min(path.min(), current_vol, long_run_vol)
+    high = max(path.max(), current_vol, long_run_vol)
+    margin = 0.15 * (high - low) + 2
+    fig.update_yaxes(title_text=VOL_AXIS_TITLE, ticksuffix=" %",
+                     range=[max(low - margin, 0), high + margin])
+    fig.update_xaxes(title_text="Horizon (jours de Bourse)", range=[0, path.index.max() + 2])
+    return fig
