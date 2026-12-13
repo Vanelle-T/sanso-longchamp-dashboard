@@ -4,14 +4,16 @@ Ce fichier est le cahier des charges du projet. Lis-le entièrement avant chaque
 
 ## 0. Règles de travail (à respecter en priorité)
 
-- L'utilisateur débute en finance. **À chaque étape, explique en français simple ce que tu as fait et pourquoi**, en 5 à 10 lignes maximum, sans jargon non expliqué.
-- Travaille **étape par étape** : ne fais que l'étape demandée, puis arrête-toi et résume. Ne crée pas de fichiers hors de la structure définie ci-dessous sans le dire.
-- Environnement : **Windows**, PowerShell, Python 3.11 ou 3.12, environnement virtuel `.venv`. Donne les commandes au format Windows.
+- Travaille **étape par étape** : ne fais que l'étape demandée, puis arrête-toi et rends compte de ce qui a été fait, de ce qui a été vérifié et des points d'incertitude. Ne crée pas de fichiers hors de la structure définie ci-dessous sans le signaler.
+- Environnement : **Windows**, PowerShell, Python 3.12 (testé), environnement virtuel `.venv`. Lance Python et pytest avec `.venv\Scripts\python` et donne les commandes au format Windows.
+- **Vérifie l'état du projet par une commande** (branche git, environnement, fichiers) avant de l'affirmer.
+- Git : la branche principale est `main` ; chaque évolution se fait sur une branche dédiée et passe par une Pull Request. Ne commite et ne pousse que sur demande explicite.
 - Demande avant d'installer une dépendance qui n'est pas listée en section 4.
 - Après toute modification de `src/`, lance `pytest` et corrige jusqu'à ce que tout passe.
 - Code : fonctions courtes, type hints, docstrings en français, noms explicites. Les fonctions de `src/indicators.py` sont **pures** (entrée DataFrame/Series → sortie DataFrame/Series, aucun appel réseau, aucun Streamlit).
 - **N'invente jamais une formule** : utilise exactement celles de la section 6. Si tu as un doute, dis-le.
 - À la fin de chaque étape, ajoute une entrée dans `docs/journal_ia.md` (voir section 9).
+- **N'ajoute jamais de mention « Generated with Claude Code » ni de ligne « Co-Authored-By: Claude »**, ni dans les messages de commit, ni dans les descriptions de Pull Request, ni dans les fichiers du projet.
 
 ## 1. Contexte et problématique
 
@@ -52,11 +54,11 @@ Toute fonctionnalité ajoutée doit servir l'une de ces lignes. Pas de fonctionn
 - `yfinance`, `pandas`, `numpy` : récupération et calculs
 - `plotly` : graphiques interactifs
 - `streamlit` : application web
-- `arch` : modèle GARCH(1,1) (bonus, étape optionnelle)
+- `arch` : modèle GARCH(1,1)
 - `pytest` : tests
 - Déploiement : Streamlit Community Cloud (depuis le dépôt GitHub)
 
-`requirements.txt` avec versions minimales (`>=`), testé dans un environnement vierge.
+`requirements.txt` avec versions minimales (`>=`) et borne haute à la prochaine version majeure, testé dans un environnement vierge. Les outils de développement (pytest, notebook, export d'images) sont dans `requirements-dev.txt`.
 
 ## 5. Structure du dépôt
 
@@ -67,12 +69,13 @@ Toute fonctionnalité ajoutée doit servir l'une de ces lignes. Pas de fonctionn
 │   ├── __init__.py
 │   ├── config.py           # Tickers, fenêtres, seuils de régimes, constantes
 │   ├── data_loader.py      # Téléchargement yfinance + cache CSV + nettoyage
-│   ├── indicators.py       # Tous les calculs (fonctions pures)
+│   ├── indicators.py       # Tous les calculs, GARCH compris (fonctions pures)
 │   ├── charts.py           # Fonctions qui construisent les figures Plotly
 │   └── summary.py          # Génère le texte de « lecture rapide »
 ├── tests/
 │   ├── test_indicators.py
-│   └── test_data_loader.py
+│   ├── test_data_loader.py
+│   └── test_summary.py
 ├── data/                   # Cache CSV (ENR.DE, S92.DE, ^GDAXI)
 ├── notebooks/
 │   └── verification_calculs.ipynb   # Vérification manuelle des indicateurs
@@ -81,6 +84,7 @@ Toute fonctionnalité ajoutée doit servir l'une de ces lignes. Pas de fonctionn
 │   └── captures/           # Captures d'écran pour le README
 ├── .streamlit/config.toml  # Thème sobre
 ├── requirements.txt
+├── requirements-dev.txt
 ├── .gitignore
 └── README.md
 ```
@@ -123,7 +127,7 @@ Notations : `C` clôture, `O` ouverture, `H` plus haut, `L` plus bas (prix ajust
 
 **Onglets** :
 1. **Évolution** : cours (haut) + volatilités 20/60/120 j et EWMA (bas), axes X partagés, régimes en fond coloré, drawdown en option.
-2. **Situation actuelle** : cône de volatilité avec point « aujourd'hui » ; histogramme de la vol 20 j avec ligne verticale « aujourd'hui » ; comparaison des estimateurs (close-to-close, EWMA, Parkinson, Garman-Klass) ; GARCH si fait.
+2. **Situation actuelle** : cône de volatilité avec point « aujourd'hui » ; histogramme de la vol 20 j avec ligne verticale « aujourd'hui » ; comparaison des estimateurs (close-to-close, EWMA, Parkinson, Garman-Klass) ; prévision GARCH à 1, 5 et 20 jours (comparée à la vol 20 j et à la vol de long terme du modèle, avec sa trajectoire et l'avertissement « estimation de modèle, pas une certitude ; ne prévoit pas la direction du prix »), estimation mise en cache.
 3. **Comparaison marché** : vol titre vs vol DAX, ratio, bêta et corrélation glissants.
 4. **Événements** : tableau des jours extrêmes.
 5. **Méthodologie** : définitions courtes de chaque indicateur, source, période, limites.
@@ -150,6 +154,7 @@ Pour chaque étape : ce qui a été demandé à l'IA, ce qu'elle a produit, **ce
 - Régimes : bonnes catégories aux seuils.
 - Bêta d'une série contre elle-même = 1 ; contre 2× elle-même = 2.
 - Drawdown toujours ≤ 0 et = 0 au plus haut.
+- GARCH : persistance < 1, vol de long terme positive, prévision qui converge vers la vol de long terme quand l'horizon augmente ; échec géré proprement (historique trop court, non-convergence).
 - Data loader : bascule sur le cache si le téléchargement renvoie un DataFrame vide (mock).
 
 ## 11. README (structure imposée)

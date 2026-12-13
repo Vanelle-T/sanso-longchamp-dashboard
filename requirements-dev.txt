@@ -7,4 +7,3 @@ nbclient>=0.10
 nbformat>=5.10
 matplotlib>=3.8  # graphiques du notebook (visibles sur GitHub)
 kaleido>=1.0  # export des figures Plotly en PNG (captures du README)
-# arch>=6.3 : à ajouter dans requirements.txt si l'étape bonus GARCH est réalisée.

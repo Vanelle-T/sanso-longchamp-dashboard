@@ -227,3 +227,98 @@ def test_variation_sur_un_mois() -> None:
     values = series(np.arange(30))
 
     assert ind.change_over(values, periods=21) == 21.0
+
+
+# --- GARCH(1,1) -------------------------------------------------------------------
+
+
+def simulate_garch(
+    n: int = 3000, omega: float = 0.05, alpha: float = 0.08, beta: float = 0.90, seed: int = 1
+) -> pd.Series:
+    """Rendements quotidiens (en fraction) simulés par un GARCH(1,1) aux paramètres connus.
+
+    Les paramètres s'entendent pour des rendements x 100 (variance en %²).
+    """
+    rng = np.random.default_rng(seed)
+    variance = omega / (1 - alpha - beta)
+    shock = 0.0
+    values = []
+    for _ in range(n):
+        variance = omega + alpha * shock**2 + beta * variance
+        shock = np.sqrt(variance) * rng.standard_normal()
+        values.append(shock / 100)
+    return series(values)
+
+
+@pytest.fixture(scope="module")
+def garch_fit() -> ind.GarchResult:
+    """Estimation unique sur la série simulée, partagée par les tests."""
+    return ind.garch_forecast(simulate_garch())
+
+
+def test_garch_persistance_inferieure_a_1(garch_fit: ind.GarchResult) -> None:
+    assert garch_fit.ok, garch_fit.message
+    assert 0 < garch_fit.persistence < 1
+
+
+def test_garch_retrouve_les_parametres_simules(garch_fit: ind.GarchResult) -> None:
+    assert garch_fit.alpha == pytest.approx(0.08, abs=0.04)
+    assert garch_fit.beta == pytest.approx(0.90, abs=0.05)
+    assert garch_fit.persistence == pytest.approx(0.98, abs=0.02)
+
+
+def test_garch_vol_de_long_terme_positive(garch_fit: ind.GarchResult) -> None:
+    assert garch_fit.long_run_vol > 0
+    # Valeur théorique : sqrt(0,05 / (1 - 0,98) x 252) = 25,1 % (tolérance large : estimation).
+    assert garch_fit.long_run_vol == pytest.approx(25.1, rel=0.3)
+
+
+def test_garch_prevision_converge_vers_le_long_terme() -> None:
+    result = ind.garch_forecast(simulate_garch(), path_horizon=2000)
+    distance = (result.path - result.long_run_vol).abs()
+
+    assert (distance.diff().dropna() <= 1e-9).all()  # se rapproche à chaque horizon
+    assert distance.iloc[-1] < 0.05 * result.long_run_vol
+    assert distance.iloc[-1] < distance.iloc[0]
+
+
+def test_garch_horizons_demandes(garch_fit: ind.GarchResult) -> None:
+    assert list(garch_fit.forecasts) == [1, 5, 20]
+    assert garch_fit.forecasts[1] == pytest.approx(garch_fit.path.loc[1])
+
+
+def test_garch_statistiques_a_la_main() -> None:
+    stats = ind.garch_statistics(omega=0.1, alpha=0.2, beta=0.3)
+
+    assert stats["persistence"] == pytest.approx(0.5)
+    assert stats["half_life"] == pytest.approx(1.0)  # 0,5¹ = 0,5 : moitié du choc en 1 jour
+    assert stats["long_run_vol"] == pytest.approx(np.sqrt(0.1 / 0.5 * 252))
+
+
+def test_garch_non_stationnaire_sans_long_terme() -> None:
+    stats = ind.garch_statistics(omega=0.1, alpha=0.3, beta=0.7)
+
+    assert np.isnan(stats["long_run_vol"])
+    assert stats["half_life"] == float("inf")
+
+
+def test_vol_moyenne_sur_l_horizon() -> None:
+    path = ind.average_vol_path(np.array([1.0, 3.0]))
+
+    assert path.loc[1] == pytest.approx(np.sqrt(1.0 * 252))
+    assert path.loc[2] == pytest.approx(np.sqrt(2.0 * 252))
+
+
+def test_garch_echoue_proprement_si_historique_trop_court() -> None:
+    result = ind.garch_forecast(gaussian_returns(n=100))
+
+    assert not result.ok
+    assert "trop court" in result.message
+    assert np.isnan(result.long_run_vol)
+
+
+def test_garch_echoue_proprement_sur_rendements_constants() -> None:
+    result = ind.garch_forecast(series(np.zeros(500)))
+
+    assert not result.ok
+    assert result.message

@@ -9,8 +9,12 @@ Conventions :
 - le drawdown reste une fraction (C_t / max - 1), comme dans sa formule.
 """
 
+import warnings
+from dataclasses import dataclass, field
+
 import numpy as np
 import pandas as pd
+from arch import arch_model
 
 from src import config
 
@@ -320,6 +324,117 @@ def extreme_days(close: pd.Series, n: int = config.N_EXTREME_DAYS) -> pd.DataFra
             "simple_return_pct": (np.exp(r.loc[top_dates]) - 1) * TO_PERCENT,
             "close": close.loc[top_dates],
         }
+    )
+
+
+# --- 13. GARCH(1,1) (bonus) ----------------------------------------------------
+
+
+@dataclass
+class GarchResult:
+    """Résultat de l'estimation GARCH(1,1). Si `ok` est faux, `message` explique pourquoi
+    et les valeurs numériques sont NaN."""
+
+    ok: bool
+    message: str = ""
+    omega: float = float("nan")
+    alpha: float = float("nan")
+    beta: float = float("nan")
+    nu: float = float("nan")
+    persistence: float = float("nan")
+    half_life: float = float("nan")
+    long_run_vol: float = float("nan")
+    forecasts: dict[int, float] = field(default_factory=dict)
+    path: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))
+
+
+def garch_statistics(omega: float, alpha: float, beta: float) -> dict[str, float]:
+    """Grandeurs déduites des paramètres d'un GARCH(1,1) estimé sur des rendements x 100.
+
+    - persistance = alpha + beta : part d'un choc de variance qui subsiste le lendemain ;
+    - demi-vie (jours) = ln(0,5) / ln(persistance) : délai pour qu'un choc perde la moitié
+      de son effet ;
+    - variance de long terme (quotidienne, en %²) = omega / (1 - persistance), puis
+      vol de long terme annualisée (%) = sqrt(variance x 252).
+    Persistance >= 1 : pas de niveau de long terme (NaN) et demi-vie infinie.
+    """
+    persistence = alpha + beta
+    if persistence >= 1:
+        return {"persistence": persistence, "half_life": float("inf"),
+                "long_run_vol": float("nan")}
+    half_life = float("nan") if persistence <= 0 else np.log(0.5) / np.log(persistence)
+    long_run_var = omega / (1 - persistence)
+    return {
+        "persistence": persistence,
+        "half_life": float(half_life),
+        "long_run_vol": float(np.sqrt(long_run_var * config.TRADING_DAYS_PER_YEAR)),
+    }
+
+
+def average_vol_path(daily_variances: np.ndarray) -> pd.Series:
+    """Vol annualisée (%) attendue en moyenne sur les h prochains jours, pour h = 1..H.
+
+    `daily_variances` : variances quotidiennes prévues (en %², rendements x 100) pour
+    les jours t+1..t+H. Vol sur h jours = sqrt(moyenne des h premières variances x 252),
+    directement comparable à une vol glissante sur h jours.
+    """
+    horizons = np.arange(1, len(daily_variances) + 1)
+    mean_var = np.cumsum(daily_variances) / horizons
+    return pd.Series(
+        np.sqrt(mean_var * config.TRADING_DAYS_PER_YEAR), index=horizons, name="garch_vol"
+    )
+
+
+def garch_forecast(
+    returns: pd.Series,
+    horizons: list[int] = config.GARCH_HORIZONS,
+    path_horizon: int = config.GARCH_PATH_HORIZON,
+) -> GarchResult:
+    """Estime un GARCH(1,1) à loi de Student sur les rendements (x 100) et prévoit la vol.
+
+    Moyenne constante, estimation par maximum de vraisemblance (bibliothèque `arch`).
+    La prévision à h jours est la vol annualisée attendue en moyenne sur les h prochains
+    jours (voir `average_vol_path`). Ne lève jamais d'exception : en cas d'échec
+    (données insuffisantes, erreur, non-convergence, persistance >= 1), renvoie
+    `GarchResult(ok=False, message=...)`.
+    """
+    clean = returns.dropna() * TO_PERCENT
+    if len(clean) < config.GARCH_MIN_OBS:
+        return GarchResult(ok=False, message=(
+            f"historique trop court ({len(clean)} rendements, {config.GARCH_MIN_OBS} requis)"))
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            model = arch_model(clean, mean="Constant", vol="GARCH", p=1, q=1, dist="t")
+            fit = model.fit(disp="off")
+            variances = fit.forecast(
+                horizon=max(path_horizon, *horizons), reindex=False
+            ).variance.iloc[-1].to_numpy()
+    except Exception as exc:  # arch / scipy peuvent lever des erreurs variées
+        return GarchResult(ok=False, message=f"l'estimation a échoué ({type(exc).__name__})")
+
+    if fit.convergence_flag != 0:
+        return GarchResult(ok=False, message="l'estimation n'a pas convergé")
+    params = fit.params
+    omega, alpha, beta = params["omega"], params["alpha[1]"], params["beta[1]"]
+    stats = garch_statistics(omega, alpha, beta)
+    if not np.isfinite(stats["long_run_vol"]) or not np.all(np.isfinite(variances)):
+        return GarchResult(ok=False, message=(
+            f"modèle non stationnaire (alpha + beta = {stats['persistence']:.3f} ≥ 1) : "
+            "pas de niveau de long terme"))
+
+    path = average_vol_path(variances)
+    return GarchResult(
+        ok=True,
+        omega=float(omega),
+        alpha=float(alpha),
+        beta=float(beta),
+        nu=float(params["nu"]),
+        persistence=stats["persistence"],
+        half_life=stats["half_life"],
+        long_run_vol=stats["long_run_vol"],
+        forecasts={h: float(path.loc[h]) for h in horizons},
+        path=path.iloc[:path_horizon],
     )
 
 
